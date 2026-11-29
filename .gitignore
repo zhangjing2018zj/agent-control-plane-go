@@ -1,0 +1,11 @@
+agent-control-plane.exe
+dist/
+coverage.out
+cov
+coverage
+*.test
+config/*.local.json
+.vscode/
+.idea/
+.env
+.env.*

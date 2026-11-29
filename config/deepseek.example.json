@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "provider": "deepseek",
+  "deepseek": {
+    "base_url": "https://api.deepseek.com",
+    "model": "deepseek-chat",
+    "api_key": "REPLACE_WITH_YOUR_DEEPSEEK_API_KEY",
+    "timeout_seconds": 30
+  },
+  "agent": {
+    "knowledge_dir": "",
+    "max_steps": 6,
+    "timeout_seconds": 120
+  }
+}

@@ -1,0 +1,1390 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Agent Control Plane Playground</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #f4f1ea;
+      --surface: #fffdf8;
+      --surface-2: #eee9df;
+      --text: #1e2320;
+      --muted: #66706a;
+      --line: #d8d2c7;
+      --accent: #176b5b;
+      --accent-soft: #dceee9;
+      --warning: #93610d;
+      --warning-soft: #fbefd5;
+      --danger: #9b2f2f;
+      --danger-soft: #f8dddd;
+      --info: #36598a;
+      --info-soft: #e3eaf5;
+      --ok: #216d45;
+      --ok-soft: #deefe3;
+      --mono: "Consolas", "SFMono-Regular", "Liberation Mono", monospace;
+      --sans: "Segoe UI", "Microsoft YaHei", "PingFang SC", sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      line-height: 1.5;
+    }
+    button, input { font: inherit; }
+    button { cursor: pointer; }
+    code, pre { font-family: var(--mono); }
+
+    .shell {
+      display: grid;
+      grid-template-columns: 290px minmax(0, 1fr);
+      min-height: 100vh;
+    }
+    .sidebar {
+      background: #ece7dd;
+      border-right: 1px solid var(--line);
+      padding: 24px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 22px;
+    }
+    .brand {
+      padding: 0 8px;
+    }
+    .brand-mark {
+      width: 42px;
+      height: 42px;
+      border: 1px solid var(--accent);
+      color: var(--accent);
+      display: grid;
+      place-items: center;
+      font-family: var(--mono);
+      font-weight: 700;
+      margin-bottom: 14px;
+    }
+    .brand h1 {
+      font-size: 20px;
+      line-height: 1.2;
+      margin: 0 0 8px;
+    }
+    .brand p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 13px;
+    }
+    .section-label {
+      margin: 0 8px 9px;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: .11em;
+      color: var(--muted);
+      font-weight: 700;
+    }
+    .scenarios {
+      display: grid;
+      gap: 7px;
+    }
+    .scenario-button {
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text);
+      text-align: left;
+      padding: 11px 12px;
+      border-radius: 6px;
+    }
+    .scenario-button:hover { background: rgba(255,255,255,.5); }
+    .scenario-button.active {
+      background: var(--surface);
+      border-color: var(--line);
+    }
+    .scenario-button strong {
+      display: block;
+      font-size: 14px;
+      margin-bottom: 2px;
+    }
+    .scenario-button span {
+      display: block;
+      font-size: 11px;
+      color: var(--muted);
+    }
+    .control-box {
+      margin-top: auto;
+      border-top: 1px solid var(--line);
+      padding: 18px 8px 0;
+    }
+    .toggle-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 14px;
+      align-items: center;
+    }
+    .toggle-row label { font-size: 13px; font-weight: 600; }
+    .toggle-row p {
+      margin: 4px 0 0;
+      color: var(--muted);
+      font-size: 11px;
+    }
+    .switch {
+      position: relative;
+      width: 42px;
+      height: 23px;
+      flex: 0 0 auto;
+    }
+    .switch input { opacity: 0; width: 0; height: 0; }
+    .slider {
+      position: absolute;
+      inset: 0;
+      background: #c9c4ba;
+      border-radius: 20px;
+      transition: .15s ease;
+    }
+    .slider::before {
+      content: "";
+      position: absolute;
+      width: 17px;
+      height: 17px;
+      top: 3px;
+      left: 3px;
+      background: white;
+      border-radius: 50%;
+      transition: .15s ease;
+    }
+    .switch input:checked + .slider { background: var(--accent); }
+    .switch input:checked + .slider::before { transform: translateX(19px); }
+
+    main {
+      padding: 28px clamp(20px, 4vw, 56px) 56px;
+      min-width: 0;
+    }
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      gap: 20px;
+      align-items: flex-start;
+      margin-bottom: 24px;
+    }
+    .eyebrow {
+      color: var(--accent);
+      font-family: var(--mono);
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: .08em;
+      margin: 0 0 7px;
+    }
+    .topbar h2 {
+      font-size: 24px;
+      line-height: 1.25;
+      margin: 0;
+    }
+    .topbar p {
+      color: var(--muted);
+      max-width: 720px;
+      margin: 7px 0 0;
+    }
+    .run-button {
+      border: 0;
+      background: var(--accent);
+      color: white;
+      padding: 11px 17px;
+      border-radius: 5px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .run-button:hover { background: #125747; }
+    .run-button:disabled { opacity: .55; cursor: wait; }
+
+    .flow {
+      display: grid;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      border: 1px solid var(--line);
+      background: var(--surface);
+      margin-bottom: 20px;
+    }
+    .flow-node {
+      position: relative;
+      padding: 17px 15px;
+      min-height: 84px;
+      border-right: 1px solid var(--line);
+    }
+    .flow-node:last-child { border-right: 0; }
+    .flow-node:not(:last-child)::after {
+      content: "";
+      position: absolute;
+      right: -5px;
+      top: 37px;
+      width: 8px;
+      height: 8px;
+      border-top: 1px solid var(--line);
+      border-right: 1px solid var(--line);
+      transform: rotate(45deg);
+      background: var(--surface);
+      z-index: 1;
+    }
+    .flow-node span {
+      color: var(--muted);
+      font-family: var(--mono);
+      font-size: 10px;
+    }
+    .flow-node strong {
+      display: block;
+      font-size: 13px;
+      margin-top: 7px;
+    }
+
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      gap: 9px;
+      margin-bottom: 20px;
+    }
+    .metric {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      padding: 13px 14px;
+      min-width: 0;
+    }
+    .metric span {
+      display: block;
+      font-size: 11px;
+      color: var(--muted);
+      margin-bottom: 3px;
+    }
+    .metric strong {
+      font-family: var(--mono);
+      font-size: 18px;
+      font-weight: 650;
+    }
+    .metric.status strong { font-family: var(--sans); font-size: 15px; }
+
+    .grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.05fr) minmax(0, .95fr);
+      gap: 20px;
+      margin-bottom: 20px;
+    }
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      min-width: 0;
+    }
+    .panel-head {
+      padding: 15px 17px;
+      border-bottom: 1px solid var(--line);
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      align-items: center;
+    }
+    .panel-head h3 {
+      margin: 0;
+      font-size: 14px;
+    }
+    .panel-head small {
+      color: var(--muted);
+      font-size: 11px;
+    }
+    .panel-body { padding: 17px; }
+    .empty { color: var(--muted); font-size: 13px; padding: 6px 0; }
+
+    .candidate {
+      padding: 11px 0;
+      border-bottom: 1px solid var(--line);
+    }
+    .candidate:first-child { padding-top: 0; }
+    .candidate:last-child { border-bottom: 0; padding-bottom: 0; }
+    .candidate-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 12px;
+      margin-bottom: 7px;
+    }
+    .candidate-top strong { font-family: var(--mono); font-size: 13px; }
+    .candidate-top span { color: var(--muted); font-size: 11px; }
+    .scorebar {
+      height: 5px;
+      background: var(--surface-2);
+      overflow: hidden;
+    }
+    .scorebar i {
+      display: block;
+      height: 100%;
+      background: var(--accent);
+    }
+    .candidate-meta {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      margin-top: 6px;
+      color: var(--muted);
+      font-size: 11px;
+    }
+    .rejections {
+      margin: 13px 0 0;
+      padding: 10px 12px;
+      list-style: none;
+      background: var(--surface-2);
+      color: var(--muted);
+      font-size: 11px;
+      border-radius: 4px;
+    }
+    .rejections li + li { margin-top: 5px; }
+
+    .timeline { display: grid; gap: 0; }
+    .event {
+      display: grid;
+      grid-template-columns: 26px minmax(0, 1fr) auto;
+      gap: 10px;
+      min-height: 54px;
+    }
+    .event-track {
+      position: relative;
+      display: flex;
+      justify-content: center;
+    }
+    .event-track::before {
+      content: "";
+      position: absolute;
+      top: 12px;
+      bottom: -1px;
+      width: 1px;
+      background: var(--line);
+    }
+    .event:last-child .event-track::before { display: none; }
+    .event-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--accent);
+      margin-top: 4px;
+      position: relative;
+      z-index: 1;
+    }
+    .event.error .event-dot, .event.blocked .event-dot { background: var(--danger); }
+    .event.warn .event-dot { background: var(--warning); }
+    .event-copy { padding-bottom: 13px; }
+    .event-copy strong { font-size: 13px; }
+    .event-copy p { margin: 2px 0 0; color: var(--muted); font-size: 11px; }
+    .event-time {
+      color: var(--muted);
+      font-family: var(--mono);
+      font-size: 10px;
+      padding-top: 2px;
+    }
+
+    .alerts {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+    .alert {
+      border-left: 3px solid var(--warning);
+      background: var(--warning-soft);
+      padding: 12px 14px;
+    }
+    .alert.P0, .alert.P1 { border-color: var(--danger); background: var(--danger-soft); }
+    .alert.P3 { border-color: var(--info); background: var(--info-soft); }
+    .alert-head {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      margin-bottom: 4px;
+    }
+    .severity {
+      font-family: var(--mono);
+      font-weight: 700;
+      font-size: 10px;
+    }
+    .alert strong { font-size: 12px; }
+    .alert p { margin: 0; font-size: 11px; color: var(--muted); }
+    .alert small { display: block; margin-top: 6px; font-size: 10px; color: var(--muted); }
+
+    .chips { display: flex; gap: 6px; flex-wrap: wrap; }
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      min-height: 23px;
+      border: 1px solid var(--line);
+      background: var(--surface);
+      padding: 2px 8px;
+      border-radius: 20px;
+      font-size: 11px;
+      color: var(--muted);
+    }
+    .chip.ok { color: var(--ok); background: var(--ok-soft); border-color: #b9dbc5; }
+    .chip.blocked { color: var(--danger); background: var(--danger-soft); border-color: #e3b4b4; }
+    .chip.needs_approval { color: var(--warning); background: var(--warning-soft); border-color: #e7c994; }
+
+    .tool-list {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 9px;
+    }
+    .tool {
+      border: 1px solid var(--line);
+      padding: 11px 12px;
+    }
+    .tool-head {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      align-items: center;
+    }
+    .tool-head strong { font-family: var(--mono); font-size: 12px; }
+    .tool p { margin: 5px 0 0; font-size: 11px; color: var(--muted); }
+    .tier {
+      font-size: 10px;
+      font-family: var(--mono);
+      color: var(--info);
+    }
+    .tier.irreversible { color: var(--danger); }
+    .tier.write { color: var(--warning); }
+
+    .result-callout {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      gap: 16px;
+      align-items: start;
+      background: var(--surface-2);
+      border: 1px solid var(--line);
+      padding: 15px 17px;
+      margin-bottom: 20px;
+    }
+    .result-callout strong { font-size: 13px; }
+    .result-callout p { margin: 2px 0 0; font-size: 12px; color: var(--muted); }
+    .result-callout code { font-size: 11px; }
+
+    .agent-workspace {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      margin-bottom: 26px;
+    }
+    .agent-head {
+      padding: 18px 20px;
+      border-bottom: 1px solid var(--line);
+      display: flex;
+      justify-content: space-between;
+      gap: 18px;
+      align-items: flex-start;
+    }
+    .agent-head h2 {
+      margin: 0;
+      font-size: 20px;
+    }
+    .agent-head p {
+      margin: 5px 0 0;
+      color: var(--muted);
+      font-size: 12px;
+      max-width: 720px;
+    }
+    .agent-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 280px;
+      min-height: 520px;
+    }
+    .chat-shell {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      border-right: 1px solid var(--line);
+    }
+    .chat-log {
+      flex: 1;
+      padding: 20px;
+      max-height: 620px;
+      overflow-y: auto;
+    }
+    .chat-empty {
+      min-height: 260px;
+      display: grid;
+      place-items: center;
+      text-align: center;
+      color: var(--muted);
+      font-size: 13px;
+      padding: 30px;
+    }
+    .chat-message {
+      display: grid;
+      grid-template-columns: 30px minmax(0, 1fr);
+      gap: 11px;
+      margin-bottom: 18px;
+    }
+    .chat-avatar {
+      width: 30px;
+      height: 30px;
+      border: 1px solid var(--line);
+      display: grid;
+      place-items: center;
+      font-family: var(--mono);
+      font-size: 10px;
+      color: var(--muted);
+      background: var(--surface-2);
+    }
+    .chat-message.user .chat-avatar {
+      background: var(--accent-soft);
+      color: var(--accent);
+      border-color: #b7d8cf;
+    }
+    .chat-bubble {
+      padding: 12px 14px;
+      background: var(--surface-2);
+      border-radius: 4px;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      font-size: 13px;
+      line-height: 1.65;
+    }
+    .chat-message.user .chat-bubble { background: var(--accent-soft); }
+    .chat-message.error .chat-bubble {
+      background: var(--danger-soft);
+      color: var(--danger);
+    }
+    .chat-meta {
+      margin-top: 6px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      color: var(--muted);
+      font-family: var(--mono);
+      font-size: 10px;
+    }
+    .tool-calls {
+      margin-top: 8px;
+      border-top: 1px solid var(--line);
+      padding-top: 7px;
+    }
+    .tool-calls details { font-size: 11px; color: var(--muted); }
+    .tool-calls summary { cursor: pointer; }
+    .tool-calls pre {
+      max-height: 170px;
+      overflow: auto;
+      background: var(--surface);
+      padding: 9px;
+      border: 1px solid var(--line);
+      white-space: pre-wrap;
+    }
+    .composer {
+      border-top: 1px solid var(--line);
+      padding: 14px 16px 16px;
+      background: #faf8f2;
+    }
+    .composer textarea {
+      width: 100%;
+      min-height: 82px;
+      resize: vertical;
+      border: 1px solid var(--line);
+      background: var(--surface);
+      color: var(--text);
+      border-radius: 4px;
+      padding: 11px 12px;
+      outline: none;
+      font: inherit;
+      line-height: 1.5;
+    }
+    .composer textarea:focus { border-color: var(--accent); }
+    .composer-actions {
+      margin-top: 9px;
+      display: flex;
+      justify-content: space-between;
+      gap: 14px;
+      align-items: center;
+    }
+    .composer-actions span {
+      color: var(--muted);
+      font-size: 10px;
+    }
+    .agent-aside {
+      padding: 18px;
+      background: #faf8f2;
+      min-width: 0;
+    }
+    .agent-aside h3 {
+      margin: 0 0 12px;
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: .08em;
+      color: var(--muted);
+    }
+    .agent-field { margin-bottom: 18px; }
+    .agent-field label {
+      display: block;
+      margin-bottom: 6px;
+      font-size: 11px;
+      font-weight: 700;
+    }
+    .agent-field select {
+      width: 100%;
+      border: 1px solid var(--line);
+      background: var(--surface);
+      color: var(--text);
+      border-radius: 4px;
+      padding: 8px 9px;
+    }
+    .agent-capabilities {
+      display: grid;
+      gap: 8px;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+    .agent-capabilities li {
+      border: 1px solid var(--line);
+      background: var(--surface);
+      padding: 9px 10px;
+      font-size: 11px;
+      color: var(--muted);
+    }
+    .agent-capabilities strong {
+      display: block;
+      color: var(--text);
+      font-family: var(--mono);
+      font-size: 11px;
+      margin-bottom: 3px;
+    }
+    .workspace-divider {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      color: var(--muted);
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: .09em;
+      margin-bottom: 18px;
+    }
+    .workspace-divider::before,
+    .workspace-divider::after {
+      content: "";
+      height: 1px;
+      background: var(--line);
+      flex: 1;
+    }
+
+    details.trace {
+      background: var(--surface);
+      border: 1px solid var(--line);
+    }
+    details.trace summary {
+      padding: 14px 17px;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 700;
+    }
+    details.trace pre {
+      margin: 0;
+      border-top: 1px solid var(--line);
+      max-height: 380px;
+      overflow: auto;
+      padding: 16px;
+      background: #202521;
+      color: #dce4dc;
+      font-size: 11px;
+    }
+    .error-banner {
+      display: none;
+      border: 1px solid #d9a3a3;
+      background: var(--danger-soft);
+      color: var(--danger);
+      padding: 12px 14px;
+      margin-bottom: 16px;
+      font-size: 13px;
+    }
+
+    @media (max-width: 1120px) {
+      .flow { grid-template-columns: repeat(3, 1fr); }
+      .flow-node:nth-child(3) { border-right: 0; }
+      .metrics { grid-template-columns: repeat(3, 1fr); }
+      .grid { grid-template-columns: 1fr; }
+      .agent-grid { grid-template-columns: 1fr; }
+      .chat-shell { border-right: 0; border-bottom: 1px solid var(--line); }
+    }
+    @media (max-width: 760px) {
+      .shell { grid-template-columns: 1fr; }
+      .sidebar { border-right: 0; border-bottom: 1px solid var(--line); }
+      .scenarios { grid-template-columns: repeat(2, 1fr); }
+      .control-box { margin-top: 0; }
+      .topbar { flex-direction: column; }
+      .flow { grid-template-columns: repeat(2, 1fr); }
+      .flow-node:nth-child(3) { border-right: 1px solid var(--line); }
+      .flow-node:nth-child(even) { border-right: 0; }
+      .metrics { grid-template-columns: repeat(2, 1fr); }
+      .alerts, .tool-list { grid-template-columns: 1fr; }
+      .result-callout { grid-template-columns: 1fr; }
+      .agent-head { flex-direction: column; }
+      .chat-log { max-height: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-mark">ACP</div>
+        <h1>Agent Control Plane</h1>
+        <p>多模型路由、安全授权、工具执行和告警的本地参考实现。</p>
+      </div>
+
+      <div>
+        <p class="section-label">故障与业务场景</p>
+        <div id="scenarios" class="scenarios"></div>
+      </div>
+
+      <div class="control-box">
+        <div class="toggle-row">
+          <div>
+            <label for="approval-toggle">模拟人工审批</label>
+            <p>仅影响写操作和不可逆动作</p>
+          </div>
+          <label class="switch">
+            <input id="approval-toggle" type="checkbox">
+            <span class="slider"></span>
+          </label>
+        </div>
+      </div>
+    </aside>
+
+    <main>
+      <div class="topbar">
+        <div>
+          <p class="eyebrow">Simulation / Architecture MVP</p>
+          <h2 id="scenario-title">正在加载控制平面</h2>
+          <p id="scenario-summary">模型只负责提出行动，策略层负责授权，执行器负责最小权限落地。</p>
+        </div>
+        <button id="run-button" class="run-button" type="button">运行当前场景</button>
+      </div>
+
+      <div id="error-banner" class="error-banner"></div>
+
+      <section class="agent-workspace">
+        <div class="agent-head">
+          <div>
+            <p class="eyebrow">Live Agent / DeepSeek</p>
+            <h2>AgentGuide 知识库助手</h2>
+            <p>直接提问。模型会按需检索本地 AgentGuide Markdown，再结合工具结果回答并标注来源。</p>
+          </div>
+          <span id="agent-status" class="chip">正在检查</span>
+        </div>
+        <div class="agent-grid">
+          <div class="chat-shell">
+            <div id="chat-log" class="chat-log">
+              <div class="chat-empty">正在连接 Agent...</div>
+            </div>
+            <form id="agent-form" class="composer">
+              <textarea id="agent-input" placeholder="例如：多厂商多模型 Agent 应该如何设计？请结合项目资料并给出引用。" aria-label="输入问题"></textarea>
+              <div class="composer-actions">
+                <span>Enter 换行，Ctrl + Enter 发送</span>
+                <button id="agent-send" class="run-button" type="submit">发送</button>
+              </div>
+            </form>
+          </div>
+          <aside class="agent-aside">
+            <div class="agent-field">
+              <label for="agent-model">模型</label>
+              <select id="agent-model">
+                <option value="">加载中</option>
+              </select>
+            </div>
+            <div class="agent-field">
+              <label>当前能力</label>
+              <ul class="agent-capabilities">
+                <li><strong>search_agentguide</strong>检索 Markdown 并返回相关路径与片段</li>
+                <li><strong>read_document</strong>读取命中的原文后组织答案</li>
+                <li><strong>Trace</strong>展示工具调用、参数和返回结果</li>
+              </ul>
+            </div>
+          </aside>
+        </div>
+      </section>
+
+      <div class="workspace-divider"><span>Control Plane 故障演练</span></div>
+
+      <section class="flow" aria-label="Agent 请求链路">
+        <div class="flow-node"><span>01 / INPUT</span><strong>身份与输入检查</strong></div>
+        <div class="flow-node"><span>02 / POLICY</span><strong>内容安全策略</strong></div>
+        <div class="flow-node"><span>03 / ROUTER</span><strong>能力与成本路由</strong></div>
+        <div class="flow-node"><span>04 / LOOP</span><strong>受控 Agent 循环</strong></div>
+        <div class="flow-node"><span>05 / TOOLS</span><strong>权限与沙箱执行</strong></div>
+        <div class="flow-node"><span>06 / AUDIT</span><strong>Trace 与告警</strong></div>
+      </section>
+
+      <section id="metrics" class="metrics" aria-label="运行指标">
+        <div class="metric"><span>状态</span><strong>--</strong></div>
+        <div class="metric"><span>成本</span><strong>--</strong></div>
+        <div class="metric"><span>延迟</span><strong>--</strong></div>
+        <div class="metric"><span>Token</span><strong>--</strong></div>
+        <div class="metric"><span>降级</span><strong>--</strong></div>
+        <div class="metric"><span>告警</span><strong>--</strong></div>
+      </section>
+
+      <div id="result-callout" class="result-callout">
+        <span id="result-chip" class="chip">等待运行</span>
+        <div>
+          <strong>运行结果</strong>
+          <p id="result-outcome">选择一个场景并运行。</p>
+          <code id="run-id"></code>
+        </div>
+      </div>
+
+      <div class="grid">
+        <section class="panel">
+          <div class="panel-head">
+            <h3>模型路由决策</h3>
+            <small>硬约束先于评分</small>
+          </div>
+          <div id="routing" class="panel-body">
+            <p class="empty">尚未运行。</p>
+          </div>
+        </section>
+
+        <section class="panel">
+          <div class="panel-head">
+            <h3>执行时间线</h3>
+            <small>每一步都可回放</small>
+          </div>
+          <div id="timeline" class="panel-body">
+            <p class="empty">尚未运行。</p>
+          </div>
+        </section>
+      </div>
+
+      <div class="grid">
+        <section class="panel">
+          <div class="panel-head">
+            <h3>告警与责任域</h3>
+            <small>按用户影响分级</small>
+          </div>
+          <div id="alerts" class="panel-body">
+            <p class="empty">本次运行没有告警。</p>
+          </div>
+        </section>
+
+        <section class="panel">
+          <div class="panel-head">
+            <h3>工具权限目录</h3>
+            <small>Read / Write / Irreversible</small>
+          </div>
+          <div id="tools" class="panel-body">
+            <p class="empty">正在加载。</p>
+          </div>
+        </section>
+      </div>
+
+      <details class="trace">
+        <summary>查看原始 Trace 与模型尝试记录</summary>
+        <pre id="trace-json">尚未运行。</pre>
+      </details>
+    </main>
+  </div>
+
+  <script>
+    const state = {
+      catalog: null,
+      scenarios: [],
+      current: "research",
+      result: null,
+      agentInfo: null,
+      agentHistory: [],
+      agentBusy: false,
+    };
+
+    const els = {
+      scenarios: document.getElementById("scenarios"),
+      title: document.getElementById("scenario-title"),
+      summary: document.getElementById("scenario-summary"),
+      run: document.getElementById("run-button"),
+      approval: document.getElementById("approval-toggle"),
+      error: document.getElementById("error-banner"),
+      metrics: document.getElementById("metrics"),
+      resultChip: document.getElementById("result-chip"),
+      outcome: document.getElementById("result-outcome"),
+      runId: document.getElementById("run-id"),
+      routing: document.getElementById("routing"),
+      timeline: document.getElementById("timeline"),
+      alerts: document.getElementById("alerts"),
+      tools: document.getElementById("tools"),
+      trace: document.getElementById("trace-json"),
+      agentStatus: document.getElementById("agent-status"),
+      chatLog: document.getElementById("chat-log"),
+      agentForm: document.getElementById("agent-form"),
+      agentInput: document.getElementById("agent-input"),
+      agentSend: document.getElementById("agent-send"),
+      agentModel: document.getElementById("agent-model"),
+    };
+
+    const statusText = {
+      success: "执行成功",
+      blocked: "策略阻断",
+      needs_approval: "等待审批",
+      failed: "执行失败",
+    };
+
+    function escapeHtml(value) {
+      return String(value ?? "")
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;")
+        .replaceAll("'", "&#039;");
+    }
+
+    function money(value) {
+      return "$" + Number(value || 0).toFixed(4);
+    }
+
+    function number(value) {
+      return new Intl.NumberFormat("zh-CN").format(Number(value || 0));
+    }
+
+    function renderScenarios() {
+      els.scenarios.innerHTML = state.scenarios.map((scenario) => `
+        <button
+          class="scenario-button ${scenario.key === state.current ? "active" : ""}"
+          type="button"
+          data-key="${escapeHtml(scenario.key)}"
+        >
+          <strong>${escapeHtml(scenario.title)}</strong>
+          <span>${escapeHtml(scenario.category)}</span>
+        </button>
+      `).join("");
+
+      els.scenarios.querySelectorAll("button").forEach((button) => {
+        button.addEventListener("click", () => {
+          state.current = button.dataset.key;
+          const scenario = state.scenarios.find((item) => item.key === state.current);
+          els.title.textContent = scenario.title;
+          els.summary.textContent = scenario.summary;
+          renderScenarios();
+          runScenario();
+        });
+      });
+    }
+
+    function renderTools() {
+      const tools = state.catalog?.tools || [];
+      els.tools.innerHTML = tools.length ? `
+        <div class="tool-list">
+          ${tools.map((tool) => `
+            <div class="tool">
+              <div class="tool-head">
+                <strong>${escapeHtml(tool.name)}</strong>
+                <span class="tier ${escapeHtml(tool.tier)}">${escapeHtml(tool.tier)}</span>
+              </div>
+              <p>${escapeHtml(tool.description)}</p>
+            </div>
+          `).join("")}
+        </div>
+      ` : `<p class="empty">工具目录为空。</p>`;
+    }
+
+    function renderMetrics(result) {
+      const values = [
+        ["状态", statusText[result.status] || result.status, "status"],
+        ["成本", money(result.metrics.cost_usd), ""],
+        ["延迟", number(result.metrics.latency_ms) + " ms", ""],
+        ["Token", number(result.metrics.input_tokens + result.metrics.output_tokens), ""],
+        ["降级", number(result.metrics.fallbacks), ""],
+        ["告警", number(result.alerts.length), ""],
+      ];
+      els.metrics.innerHTML = values.map(([label, value, cls]) => `
+        <div class="metric ${cls}"><span>${label}</span><strong>${escapeHtml(value)}</strong></div>
+      `).join("");
+    }
+
+    function renderRouting(route) {
+      const candidates = route?.candidates || [];
+      const rejected = route?.rejected || [];
+      if (!candidates.length && !rejected.length) {
+        els.routing.innerHTML = `<p class="empty">本次请求在模型路由前已经终止。</p>`;
+        return;
+      }
+      els.routing.innerHTML = `
+        ${candidates.map((candidate, index) => `
+          <div class="candidate">
+            <div class="candidate-top">
+              <strong>${escapeHtml(candidate.model)}</strong>
+              <span>${index === 0 ? "已选择" : "备选 / 降级"} · score ${Number(candidate.score).toFixed(3)}</span>
+            </div>
+            <div class="scorebar"><i style="width:${Math.min(100, candidate.score * 100)}%"></i></div>
+            <div class="candidate-meta">
+              <span>${escapeHtml(candidate.provider)} · ${escapeHtml(candidate.region)}</span>
+              <span>${candidate.latency_ms} ms · ${money(candidate.estimated_cost_usd)}</span>
+            </div>
+          </div>
+        `).join("") || `<p class="empty">没有进入评分阶段。</p>`}
+        ${rejected.length ? `
+          <ul class="rejections">
+            ${rejected.map((item) => `<li><code>${escapeHtml(item.model)}</code>：${escapeHtml(item.reason)}</li>`).join("")}
+          </ul>
+        ` : ""}
+      `;
+    }
+
+    function renderTimeline(events) {
+      els.timeline.innerHTML = `<div class="timeline">${events.map((event) => `
+        <div class="event ${escapeHtml(event.status)}">
+          <div class="event-track"><span class="event-dot"></span></div>
+          <div class="event-copy">
+            <strong>${escapeHtml(event.title)}</strong>
+            <p>${escapeHtml(event.detail)}</p>
+          </div>
+          <span class="event-time">${escapeHtml(event.phase)}</span>
+        </div>
+      `).join("")}</div>`;
+    }
+
+    function renderAlerts(alerts) {
+      if (!alerts.length) {
+        els.alerts.innerHTML = `<p class="empty">本次运行没有告警。Trace 仍会保留用于审计。</p>`;
+        return;
+      }
+      els.alerts.innerHTML = `<div class="alerts">${alerts.map((alert) => `
+        <article class="alert ${escapeHtml(alert.severity)}">
+          <div class="alert-head">
+            <span class="severity">${escapeHtml(alert.severity)}</span>
+            <strong>${escapeHtml(alert.title)}</strong>
+          </div>
+          <p>${escapeHtml(alert.detail)}</p>
+          <small>${escapeHtml(alert.owner)} · ${escapeHtml(alert.runbook)}</small>
+        </article>
+      `).join("")}</div>`;
+    }
+
+    function renderResult(result) {
+      state.result = result;
+      els.error.style.display = "none";
+      els.resultChip.className = `chip ${result.status}`;
+      els.resultChip.textContent = statusText[result.status] || result.status;
+      els.outcome.textContent = result.outcome;
+      els.runId.textContent = result.run_id;
+      renderMetrics(result);
+      renderRouting(result.route);
+      renderTimeline(result.events);
+      renderAlerts(result.alerts);
+      els.trace.textContent = JSON.stringify({
+        run_id: result.run_id,
+        scenario: result.scenario,
+        route: result.route,
+        model_attempts: result.model_attempts,
+        tool_calls: result.tool_calls,
+        events: result.events,
+        alerts: result.alerts,
+        metrics: result.metrics,
+      }, null, 2);
+    }
+
+    function clearChatEmpty() {
+      const empty = els.chatLog.querySelector(".chat-empty");
+      if (empty) empty.remove();
+    }
+
+    function appendAgentMessage(role, content, meta = {}, toolCalls = []) {
+      clearChatEmpty();
+      const wrapper = document.createElement("div");
+      wrapper.className = `chat-message ${role}`;
+
+      const avatar = document.createElement("div");
+      avatar.className = "chat-avatar";
+      avatar.textContent = role === "user" ? "YOU" : role === "error" ? "ERR" : "AI";
+
+      const body = document.createElement("div");
+      const bubble = document.createElement("div");
+      bubble.className = "chat-bubble";
+      bubble.textContent = content;
+      body.appendChild(bubble);
+
+      const metaValues = Object.entries(meta).filter(([, value]) => value !== "" && value !== null && value !== undefined);
+      if (metaValues.length) {
+        const metaNode = document.createElement("div");
+        metaNode.className = "chat-meta";
+        for (const [label, value] of metaValues) {
+          const item = document.createElement("span");
+          item.textContent = `${label} ${value}`;
+          metaNode.appendChild(item);
+        }
+        body.appendChild(metaNode);
+      }
+
+      if (toolCalls.length) {
+        const toolsNode = document.createElement("div");
+        toolsNode.className = "tool-calls";
+        for (const call of toolCalls) {
+          const details = document.createElement("details");
+          const summary = document.createElement("summary");
+          summary.textContent = `调用 ${call.name}${call.duration_ms ? ` · ${call.duration_ms} ms` : ""}`;
+          const pre = document.createElement("pre");
+          pre.textContent = `arguments:\n${call.arguments || "{}"}\n\nresult:\n${call.result || ""}`;
+          details.appendChild(summary);
+          details.appendChild(pre);
+          toolsNode.appendChild(details);
+        }
+        body.appendChild(toolsNode);
+      }
+
+      wrapper.appendChild(avatar);
+      wrapper.appendChild(body);
+      els.chatLog.appendChild(wrapper);
+      els.chatLog.scrollTop = els.chatLog.scrollHeight;
+      return wrapper;
+    }
+
+    async function initAgent() {
+      try {
+        const response = await fetch("/api/agent/info");
+        const info = await response.json();
+        if (!response.ok) throw new Error(info.error || "Agent 信息加载失败");
+        state.agentInfo = info;
+        if (!info.enabled) {
+          els.agentStatus.className = "chip blocked";
+          els.agentStatus.textContent = "未启用";
+          clearChatEmpty();
+          appendAgentMessage(
+            "error",
+            "当前服务没有配置真实 Agent。请使用 -config 启动 DeepSeek 模式。",
+          );
+          els.agentInput.disabled = true;
+          els.agentSend.disabled = true;
+          return;
+        }
+        els.agentStatus.className = "chip ok";
+        els.agentStatus.textContent = info.knowledge_enabled ? "在线 · 知识库已连接" : "在线 · 纯对话";
+        els.agentModel.innerHTML = "";
+        for (const model of info.models?.length ? info.models : [info.model]) {
+          const option = document.createElement("option");
+          option.value = model;
+          option.textContent = model;
+          if (model === info.model) option.selected = true;
+          els.agentModel.appendChild(option);
+        }
+        clearChatEmpty();
+        appendAgentMessage(
+          "assistant",
+          info.knowledge_enabled
+            ? "你好。我可以检索本地 AgentGuide 资料并带引用回答。你可以问 Agent 架构、Harness、多模型路由、RAG、评测、安全或求职相关的问题。"
+            : "你好。当前 Agent 已连接模型，但没有配置知识库目录，因此只能进行普通对话。",
+          {
+            model: info.model,
+            knowledge: info.knowledge_enabled ? "enabled" : "disabled",
+          },
+        );
+      } catch (error) {
+        els.agentStatus.className = "chip blocked";
+        els.agentStatus.textContent = "连接失败";
+        clearChatEmpty();
+        appendAgentMessage("error", String(error));
+      }
+    }
+
+    async function sendAgentMessage() {
+      if (state.agentBusy) return;
+      const message = els.agentInput.value.trim();
+      if (!message) return;
+      state.agentBusy = true;
+      els.agentSend.disabled = true;
+      els.agentSend.textContent = "思考中";
+      appendAgentMessage("user", message);
+      state.agentHistory.push({ role: "user", content: message });
+      els.agentInput.value = "";
+      const assistantWrapper = appendAgentMessage("assistant", "");
+      const bubble = assistantWrapper.querySelector(".chat-bubble");
+      const body = bubble.parentElement;
+      const toolContainer = document.createElement("div");
+      toolContainer.className = "tool-calls";
+      const metaContainer = document.createElement("div");
+      metaContainer.className = "chat-meta";
+      let answer = "";
+      let model = els.agentModel.value;
+      let steps = 0;
+      let tokens = 0;
+      let toolCount = 0;
+      let activeTool = null;
+      let toolContainerAttached = false;
+      try {
+        const response = await fetch("/api/agent/stream", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            message,
+            history: state.agentHistory.slice(0, -1).slice(-20),
+            model: els.agentModel.value,
+          }),
+        });
+        if (!response.ok) {
+          let errorMessage = "Agent 执行失败";
+          try {
+            const payload = await response.json();
+            errorMessage = payload.error || errorMessage;
+          } catch {}
+          throw new Error(errorMessage);
+        }
+        await readSSE(response, (eventName, payload) => {
+          if (eventName === "assistant_delta") {
+            answer += payload.delta || "";
+            bubble.textContent = answer;
+            els.chatLog.scrollTop = els.chatLog.scrollHeight;
+            return;
+          }
+          if (eventName === "model_start") {
+            model = payload.model || model;
+            steps = Math.max(steps, Number(payload.step || 0));
+            return;
+          }
+          if (eventName === "step_usage" && payload.usage) {
+            tokens += Number(payload.usage.prompt_tokens || 0) + Number(payload.usage.completion_tokens || 0);
+            return;
+          }
+          if (eventName === "tool_start") {
+            toolCount++;
+            const details = document.createElement("details");
+            const summary = document.createElement("summary");
+            summary.textContent = `调用 ${payload.tool || "tool"}...`;
+            const pre = document.createElement("pre");
+            pre.textContent = `arguments:\n${payload.arguments || "{}"}`;
+            details.appendChild(summary);
+            details.appendChild(pre);
+            toolContainer.appendChild(details);
+            if (!toolContainerAttached) {
+              body.appendChild(toolContainer);
+              toolContainerAttached = true;
+            }
+            activeTool = { details, summary, pre };
+            return;
+          }
+          if (eventName === "tool_result") {
+            const target = activeTool || { details: null, summary: null, pre: null };
+            if (target.summary) {
+              target.summary.textContent = `调用 ${payload.tool || "tool"}`;
+            }
+            if (target.pre) {
+              target.pre.textContent = `arguments:\n${payload.arguments || "{}"}\n\nresult:\n${payload.result || ""}`;
+            }
+            activeTool = null;
+            return;
+          }
+          if (eventName === "done") {
+            if (!answer && payload.answer) {
+              answer = payload.answer;
+              bubble.textContent = answer;
+            }
+            model = payload.model || model;
+            steps = Math.max(steps, Number(payload.step || 0));
+            return;
+          }
+          if (eventName === "error") {
+            throw new Error(payload.error || "Agent 流式执行失败");
+          }
+        });
+        if (!answer) {
+          throw new Error("Agent 没有返回内容");
+        }
+        if (toolCount && !toolContainerAttached) body.appendChild(toolContainer);
+        for (const [label, value] of [
+          ["model", model],
+          ["steps", steps],
+          ["tokens", tokens],
+          ["tools", toolCount],
+        ]) {
+          const item = document.createElement("span");
+          item.textContent = `${label} ${value}`;
+          metaContainer.appendChild(item);
+        }
+        body.appendChild(metaContainer);
+        state.agentHistory.push({ role: "assistant", content: answer });
+      } catch (error) {
+        assistantWrapper.classList.add("error");
+        bubble.textContent = String(error);
+      } finally {
+        state.agentBusy = false;
+        els.agentSend.disabled = false;
+        els.agentSend.textContent = "发送";
+        els.agentInput.focus();
+      }
+    }
+
+    async function readSSE(response, onEvent) {
+      if (!response.body) throw new Error("浏览器不支持流式响应");
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
+      while (true) {
+        const { value, done } = await reader.read();
+        buffer += decoder.decode(value || new Uint8Array(), { stream: !done });
+        const blocks = buffer.replaceAll("\r\n", "\n").split("\n\n");
+        buffer = blocks.pop() || "";
+        for (const block of blocks) {
+          let eventName = "message";
+          const dataLines = [];
+          for (const line of block.split("\n")) {
+            if (line.startsWith("event:")) eventName = line.slice(6).trim();
+            if (line.startsWith("data:")) dataLines.push(line.slice(5).trim());
+          }
+          if (!dataLines.length) continue;
+          const payload = JSON.parse(dataLines.join("\n"));
+          await onEvent(eventName, payload);
+        }
+        if (done) break;
+      }
+    }
+
+    async function runScenario() {
+      els.run.disabled = true;
+      els.run.textContent = "正在执行";
+      try {
+        const response = await fetch("/api/run", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            scenario: state.current,
+            approved: els.approval.checked,
+          }),
+        });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || "运行失败");
+        renderResult(result);
+      } catch (error) {
+        els.error.textContent = String(error);
+        els.error.style.display = "block";
+      } finally {
+        els.run.disabled = false;
+        els.run.textContent = "运行当前场景";
+      }
+    }
+
+    async function init() {
+      try {
+        const response = await fetch("/api/catalog");
+        state.catalog = await response.json();
+        state.scenarios = state.catalog.scenarios || [];
+        if (state.scenarios.length) {
+          state.current = state.scenarios[0].key;
+          els.title.textContent = state.scenarios[0].title;
+          els.summary.textContent = state.scenarios[0].summary;
+        }
+        renderScenarios();
+        renderTools();
+        await runScenario();
+      } catch (error) {
+        els.error.textContent = "无法连接本地控制平面服务：" + String(error);
+        els.error.style.display = "block";
+      }
+    }
+
+    els.run.addEventListener("click", runScenario);
+    els.approval.addEventListener("change", runScenario);
+    els.agentForm.addEventListener("submit", (event) => {
+      event.preventDefault();
+      sendAgentMessage();
+    });
+    els.agentInput.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
+        event.preventDefault();
+        sendAgentMessage();
+      }
+    });
+    initAgent();
+    init();
+  </script>
+</body>
+</html>

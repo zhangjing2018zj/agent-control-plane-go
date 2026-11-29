@@ -1,0 +1,9 @@
+{
+  "engine": "mariadb",
+  "host": "127.0.0.1",
+  "port": 3306,
+  "database": "agent_control_plane",
+  "user": "agent_app",
+  "password": "REPLACE_WITH_DATABASE_PASSWORD",
+  "charset": "utf8mb4"
+}
