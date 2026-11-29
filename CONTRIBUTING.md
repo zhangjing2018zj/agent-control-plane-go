@@ -4,7 +4,7 @@
 
 ## Before you start
 
-- Use Go 1.24 or newer.
+- Use Go 1.26 or newer.
 - Do not commit real API keys or local configuration.
 - Open an issue before large public API changes.
 - Keep the project dependency-light unless a dependency has a clear long-term value.
