@@ -7,6 +7,7 @@ All notable changes will be documented in this file.
 ### Added
 
 - Dependabot configuration for Go modules and GitHub Actions
+- CodeQL analysis workflow for pull requests, main, and a weekly schedule
 - Web UI preview image in both READMEs
 
 ### Fixed
