@@ -6,6 +6,8 @@
 
 一个可运行的、偏生产形态的多模型 Agent 控制面参考实现。
 
+![Agent Control Plane Web UI](./docs/assets/webui.png)
+
 项目重点不是“接入一个大模型并聊天”，而是把 Agent 真实落地必须具备的工程能力放在同一条可测试的控制链路里：
 
 - 多供应商模型目录和能力路由

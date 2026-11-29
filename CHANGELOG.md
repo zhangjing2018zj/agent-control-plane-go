@@ -2,6 +2,17 @@
 
 All notable changes will be documented in this file.
 
+## Unreleased
+
+### Added
+
+- Dependabot configuration for Go modules and GitHub Actions
+- Web UI preview image in both READMEs
+
+### Fixed
+
+- Contributor guides now require Go 1.26
+
 ## v0.1.0 - 2026-11-29
 
 ### Added

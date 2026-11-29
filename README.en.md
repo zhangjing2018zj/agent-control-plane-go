@@ -6,6 +6,8 @@ English | [简体中文](README.md)
 
 Agent Control Plane is a Go-native agent harness and component toolkit. It combines a runnable knowledge agent with governed model routing, tool execution, tracing, and alerts.
 
+![Agent Control Plane Web UI](./docs/assets/webui.png)
+
 ## Why this project
 
 - Go-native, single-binary deployment
