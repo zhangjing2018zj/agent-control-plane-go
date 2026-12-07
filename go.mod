@@ -4,11 +4,11 @@ go 1.26.0
 
 require (
 	github.com/alicebob/miniredis/v2 v2.41.0
-	github.com/go-sql-driver/mysql v1.10.2
+	github.com/go-sql-driver/mysql v1.11.0
 	github.com/google/uuid v1.6.0
 	github.com/jackc/pgx/v5 v5.13.0
-	github.com/redis/go-redis/v9 v9.24.0
-	modernc.org/sqlite v1.63.0
+	github.com/redis/go-redis/v9 v9.24.1
+	modernc.org/sqlite v1.64.0
 )
 
 require (
